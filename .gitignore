@@ -1,0 +1,14 @@
+# never commit signing material or local machine config
+keystore/
+*.jks
+*.keystore
+local.properties
+secrets.env
+
+# build output
+build/
+.gradle/
+*.apk
+*.aab
+*.iml
+.idea/
