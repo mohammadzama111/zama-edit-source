@@ -7,7 +7,7 @@ armeabi-v7a.
 | | |
 |---|---|
 | Package | `com.zama.edit` (full flavor) · `com.zama.edit.lite` (lite flavor) |
-| Current version in this tree | `versionCode 14`, `versionName 0.2.6` |
+| Current version in this tree | `versionCode 17`, `versionName 0.2.9` |
 | minSdk / targetSdk / compileSdk | 24 / 35 / 35 |
 | ABIs | `armeabi-v7a`, `arm64-v8a` |
 | Language / UI | Kotlin 2.0.21, Jetpack Compose, Media3 (ExoPlayer) + MediaCodec export |
@@ -53,8 +53,19 @@ Outputs:
 * `app/build/outputs/apk/full/release/app-full-release.apk`
 * `app/build/outputs/apk/lite/release/app-lite-release.apk`
 
-A clean release build takes roughly 6-10 minutes on one core. R8 minification
-(`isMinifyEnabled = true`) is part of the release build.
+A clean release build takes roughly 6-10 minutes on one core, and R8 minification
+(`isMinifyEnabled = true`) is part of it. On a 1 CPU box a single bash call (about 100 s) is not
+enough, and killing Gradle mid-R8 restarts it from zero, so launch it in the background and poll
+the log:
+
+```bash
+setsid nohup $HOME/gt/gradle-8.7/bin/gradle --no-daemon --console=plain \
+  :app:assembleFullRelease > /tmp/rel.log 2>&1 < /dev/null &
+tail -f /tmp/rel.log   # wait for BUILD SUCCESSFUL
+```
+
+`gradle.properties` is tuned for 1 CPU / 2 GB: `-Xmx1536m`, serial GC, no parallel builds,
+`org.gradle.workers.max=1`, in-process Kotlin compilation.
 
 ## Signing
 
@@ -96,13 +107,42 @@ build of `com.zama.edit` and `com.zama.edit.lite` must use this keystore and ali
 
 ## What is verified, and what is not
 
-* Verified: this tree compiles, signs and produces an APK with package `com.zama.edit`,
-  versionCode 14, minSdk 24, targetSdk 35, native `arm64-v8a` + `armeabi-v7a`.
-* Not verified: anything on a real device. Playback, trim, text and export are compiled but
-  have never been run on hardware. The build box cannot run an armv7 APK and the emulator
-  route is closed (API 25 decoder crash, API 28 out of memory).
-* Only Mohd can confirm device behaviour. Ask for his test result before claiming a feature
-  works.
+* Verified on the build box (29 Dec 2026): a clean clone of this tree **compiles**, and
+  `:app:testFullDebugUnitTest` runs three JVM guards green - tapping a project opens that
+  exact project, `BuildConfig` version matches `app/build.gradle.kts`, and no `voiceEnhance`
+  dead switch is left anywhere in the sources.
+* Verified: the release APK builds, is signed with the key above, and carries package
+  `com.zama.edit`, `versionCode 15`, `versionName 0.2.7-full`, minSdk 24, targetSdk 35.
+* **Not verified: anything on a real device.** Playback, trim, text, transitions, music and
+  export are compiled but have never been run on hardware. The build box has no KVM, so the
+  emulator route is closed.
+* Only Mohd can confirm device behaviour. Ask for his test result before claiming a feature works.
+
+## What the app can do (0.2.9)
+
+Every item below is wired to real code and has no placeholder controls:
+
+* Import up to 20 videos at once (system photo picker), trim handles, split at the playhead.
+* Per clip: speed 0.25-3x, volume 0-200%, colour filter (Warm / Cool / Vivid / Mono / Bright / Soft).
+* Text: size, 6 colours, 8 fonts, rotation, enter animation (fade / slide / pop), exit animation
+  (fade / slide), drag + pinch-resize + rotate on the preview, drag on the timeline to move it in time.
+* One music track: volume, change, remove; it loops to the length of the video on export.
+* Transitions between clips: fade to black or white at 0.3 / 0.5 / 1 s.
+* Timeline: scroll, pinch zoom, playhead, undo/redo, autosave to JSON in app storage.
+* Export: Media3 Transformer (H.264 + AAC), text and transitions burned in, saved to
+  `Movies/Zama Edit` in the gallery, with a share sheet. 720p or 1080p from Settings.
+* Settings: dark mode, beginner/advanced mode, autosave, export quality.
+
+Preview and export share their maths: `Transitions.alphaAt` and `Filters.effects()` feed both
+`ExoPlayer.setVideoEffects`/the preview wash and the Transformer, so a change cannot land on one
+side only. They are still two renderers, so the device checklist checks them side by side.
+
+## Transitions (29 Dec 2026)
+
+`model/Transitions.kt` holds the only transition maths (`alphaAt`). The editor preview uses it to
+wash the player black/white, and `export/TransitionBurner.kt` burns the same alpha into the file,
+so preview and export cannot drift apart. Options: none, fade to black, fade to white, at 0.3 s /
+0.5 s / 1 s, applied at every clip boundary.
 
 ## Layout
 

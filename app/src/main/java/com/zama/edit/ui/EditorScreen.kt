@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.FilterVintage
 import androidx.compose.material.icons.rounded.Redo
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material.icons.rounded.Delete
@@ -55,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -71,10 +74,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.zama.edit.export.GalleryPublisher
+import com.zama.edit.export.Filters
 import com.zama.edit.export.VideoExporter
 import com.zama.edit.model.Clip
 import com.zama.edit.model.TextLayer
 import com.zama.edit.model.Project
+import com.zama.edit.model.Transitions
 import com.zama.edit.ui.theme.ZamaColors
 import java.io.File
 import kotlinx.coroutines.delay
@@ -206,10 +211,14 @@ fun EditorLayout(
     var draftY by remember { mutableStateOf(startLayer?.y ?: 0.5f) }
     var draftRotation by remember { mutableStateOf(startLayer?.rotation ?: 0f) }
     var draftAnimation by remember { mutableStateOf(startLayer?.animation ?: "none") }
+    var draftExit by remember { mutableStateOf(startLayer?.exitAnimation ?: "none") }
     var selectedTextId by remember { mutableStateOf<String?>(initialTextId) }
     var editingTextId by remember { mutableStateOf<String?>(initialTextId) }
     var previewTimeMs by remember { mutableStateOf(0L) }
     var showSpeedPanel by remember { mutableStateOf(false) }
+    var showTransitionPanel by remember { mutableStateOf(false) }
+    var showFilterPanel by remember { mutableStateOf(false) }
+    var showAudioPanel by remember { mutableStateOf(false) }
     var playheadMs by remember { mutableStateOf(0L) }
     var zoom by remember { mutableStateOf(0.028f) }
 
@@ -233,15 +242,26 @@ fun EditorLayout(
         player?.playWhenReady = playing
     }
 
-    // stop at the end of the trimmed range instead of playing past it
+    // the selected clip's colour preset, applied to the preview by the player itself
+    LaunchedEffect(selected?.id, selected?.filter) {
+        player?.setVideoEffects(Filters.effects(selected?.filter ?: Filters.NONE))
+    }
+
+    // play the whole timeline: when a clip ends, move on to the next one instead of stopping
     LaunchedEffect(selected?.endMs, playing) {
         while (playing) {
             val clip = selected
             val pos = player?.currentPosition ?: 0L
             if (clip != null && pos >= clip.endMs) {
-                player?.pause()
-                player?.seekTo(clip.startMs)
-                playing = false
+                val index = project.clips.indexOfFirst { it.id == clip.id }
+                val next = project.clips.getOrNull(index + 1)
+                if (next != null) {
+                    selectedId = next.id
+                } else {
+                    player?.pause()
+                    player?.seekTo(clip.startMs)
+                    playing = false
+                }
             }
             delay(80)
         }
@@ -402,6 +422,14 @@ Spacer(Modifier.width(8.dp))
                                 },
                                 modifier = Modifier.fillMaxSize()
                             )
+                            val washAlpha = Transitions.alphaAt(project, playheadMs)
+                            if (washAlpha > 0f) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color(Transitions.colorArgb(project)).copy(alpha = washAlpha))
+                                )
+                            }
                         } else {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Rounded.VideoLibrary, contentDescription = null, tint = ZamaColors.PanelMuted, modifier = Modifier.size(40.dp))
@@ -476,6 +504,7 @@ Spacer(Modifier.width(8.dp))
                                 draftY = layer.y
                                 draftRotation = layer.rotation
                                 draftAnimation = layer.animation
+                                draftExit = layer.exitAnimation
                                 showTextPanel = true
                                 showSpeedPanel = false
                             }
@@ -504,7 +533,11 @@ Spacer(Modifier.width(8.dp))
 
             DarkPanel(modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     ToolAction("Import", Icons.Rounded.VideoLibrary) {
                         onImportRequest()
                     }
@@ -536,6 +569,8 @@ Spacer(Modifier.width(8.dp))
                                 draftFont = layer.font
                                 draftX = layer.x
                                 draftY = layer.y
+                                draftAnimation = layer.animation
+                                draftExit = layer.exitAnimation
                             } else {
                                 editingTextId = null
                                 draftText = ""
@@ -544,7 +579,33 @@ Spacer(Modifier.width(8.dp))
                         }
                     }
                     ToolAction("Music", Icons.Rounded.MusicNote) {
-                        onAudioRequest()
+                        if (project.audio == null) {
+                            onAudioRequest()
+                        } else {
+                            showAudioPanel = !showAudioPanel
+                            if (showAudioPanel) {
+                                showTextPanel = false
+                                showSpeedPanel = false
+                                showTransitionPanel = false
+                                showFilterPanel = false
+                            }
+                        }
+                    }
+                    ToolAction("Filter", Icons.Rounded.FilterVintage) {
+                        showFilterPanel = !showFilterPanel
+                        if (showFilterPanel) {
+                            showTextPanel = false
+                            showSpeedPanel = false
+                            showTransitionPanel = false
+                        }
+                    }
+                    ToolAction("Transition", Icons.Rounded.AutoAwesome) {
+                        showTransitionPanel = !showTransitionPanel
+                        if (showTransitionPanel) {
+                            showTextPanel = false
+                            showSpeedPanel = false
+                            showFilterPanel = false
+                        }
                     }
                     ToolAction("Delete", Icons.Rounded.Delete) {
                         val clip = selected ?: return@ToolAction
@@ -552,6 +613,39 @@ Spacer(Modifier.width(8.dp))
                         onChange(project.copy(clips = list))
                         selectedId = list.firstOrNull()?.id
                     }
+                }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(26.dp)
+                            .height(46.dp)
+                            .background(Brush.horizontalGradient(listOf(Color.Transparent, ZamaColors.Panel)))
+                    )
+                }
+                if (showAudioPanel && project.audio != null) {
+                    Spacer(Modifier.height(10.dp))
+                    AudioPanel(
+                        volume = project.audio!!.volume,
+                        onVolume = { value -> onChange(project.copy(audio = project.audio?.copy(volume = value))) },
+                        onChangeTrack = {
+                            showAudioPanel = false
+                            onAudioRequest()
+                        },
+                        onRemove = {
+                            showAudioPanel = false
+                            onChange(project.copy(audio = null))
+                        }
+                    )
+                }
+                if (showFilterPanel) {
+                    Spacer(Modifier.height(10.dp))
+                    FilterPanel(
+                        filter = selected?.filter ?: Filters.NONE,
+                        onFilter = { value ->
+                            val clip = selected ?: return@FilterPanel
+                            onChange(project.copy(clips = project.clips.map { if (it.id == clip.id) it.copy(filter = value) else it }))
+                        }
+                    )
                 }
                 if (showSpeedPanel) {
                     Spacer(Modifier.height(10.dp))
@@ -566,6 +660,15 @@ Spacer(Modifier.width(8.dp))
                             val clip = selected ?: return@SpeedPanel
                             onChange(project.copy(clips = project.clips.map { if (it.id == clip.id) it.copy(volume = value) else it }))
                         }
+                    )
+                }
+                if (showTransitionPanel) {
+                    Spacer(Modifier.height(10.dp))
+                    TransitionPanel(
+                        transition = project.transition,
+                        durationMs = project.transitionMs,
+                        onTransition = { value -> onChange(project.copy(transition = value)) },
+                        onDuration = { value -> onChange(project.copy(transitionMs = value)) }
                     )
                 }
                 if (showTextPanel) {
@@ -591,6 +694,8 @@ Spacer(Modifier.width(8.dp))
                         onRotationChange = { draftRotation = it },
                         draftAnimation = draftAnimation,
                         onAnimationChange = { draftAnimation = it },
+                        draftExit = draftExit,
+                        onExitChange = { draftExit = it },
                         onPositionChange = { x, y -> draftX = x; draftY = y },
                         editing = editingTextId != null,
                         onApply = {
@@ -605,7 +710,8 @@ Spacer(Modifier.width(8.dp))
                                         x = draftX,
                                         y = draftY,
                                         rotation = draftRotation,
-                                        animation = draftAnimation
+                                        animation = draftAnimation,
+                                        exitAnimation = draftExit
                                     )
                                     onChange(project.copy(texts = project.texts.map { if (it.id == updated.id) updated else it }))
                                 } else {
@@ -621,7 +727,8 @@ Spacer(Modifier.width(8.dp))
                                         x = draftX,
                                         y = draftY,
                                         rotation = draftRotation,
-                                        animation = draftAnimation
+                                        animation = draftAnimation,
+                                        exitAnimation = draftExit
                                     )
                                     onChange(project.copy(texts = project.texts + layer))
                                     selectedTextId = layer.id
@@ -893,6 +1000,7 @@ private fun TextLayerPreview(
             val exit = if (layer.exitAnimation == "none") 1f else ((layer.endMs - timeMs).toFloat() / 400f).coerceIn(0f, 1f)
             val shownSize = if (layer.animation == "pop") layer.sizeSp * (0.6f + 0.4f * enter) else layer.sizeSp
             val slideDy = if (layer.animation == "slide") (1f - enter) * 60f else 0f
+            val exitDy = if (layer.exitAnimation == "slide") (1f - exit) * 60f else 0f
             if (enter <= 0f || exit <= 0f) return@forEach
             Text(
                 layer.text,
@@ -903,7 +1011,7 @@ private fun TextLayerPreview(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .width(w)
-                    .offset(x = w * (layer.x - 0.5f), y = h * layer.y - layer.sizeSp.dp + slideDy.dp)
+                    .offset(x = w * (layer.x - 0.5f), y = h * layer.y - layer.sizeSp.dp + (slideDy + exitDy).dp)
                     .graphicsLayer(rotationZ = layer.rotation)
                     .pointerInput(layer.id, w, h) {
                         detectTransformGestures { _, pan, zoom, rotationDegrees ->
@@ -979,6 +1087,8 @@ private fun TextPanel(
     onRotationChange: (Float) -> Unit,
     draftAnimation: String,
     onAnimationChange: (String) -> Unit,
+    draftExit: String,
+    onExitChange: (String) -> Unit,
     onPositionChange: (Float, Float) -> Unit,
     editing: Boolean,
     onApply: () -> Unit,
@@ -1089,6 +1199,27 @@ private fun TextPanel(
                         label,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (key == draftAnimation) ZamaColors.AccentInk else ZamaColors.PanelMuted
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Exit", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+            Spacer(Modifier.width(8.dp))
+            listOf("none" to "None", "fade" to "Fade", "slide" to "Slide").forEach { (key, label) ->
+                Box(
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (key == draftExit) ZamaColors.Accent else ZamaColors.PanelAlt)
+                        .clickable { onExitChange(key) }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (key == draftExit) ZamaColors.AccentInk else ZamaColors.PanelMuted
                     )
                 }
             }
@@ -1289,6 +1420,145 @@ private fun SpeedPanel(speed: Float, onSpeed: (Float) -> Unit, volume: Float = 1
                 modifier = Modifier.weight(1f)
             )
             Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
+        }
+    }
+}
+
+@Composable
+private fun TransitionPanel(
+    transition: String,
+    durationMs: Long,
+    onTransition: (String) -> Unit,
+    onDuration: (Long) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Transition", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+            Spacer(Modifier.width(10.dp))
+            listOf(
+                Transitions.NONE to "None",
+                Transitions.BLACK to "Fade black",
+                Transitions.WHITE to "Fade white"
+            ).forEach { (key, label) ->
+                val on = transition == key
+                Box(
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
+                        .clickable { onTransition(key) }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
+                    )
+                }
+            }
+        }
+        if (transition != Transitions.NONE) {
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Length", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+                Spacer(Modifier.width(10.dp))
+                listOf(300L, 500L, 1000L).forEach { value ->
+                    val on = durationMs == value
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 6.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
+                            .clickable { onDuration(value) }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            String.format(java.util.Locale.US, "%.1fs", value / 1000f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("Har clip ke beech", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterPanel(filter: String, onFilter: (String) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Colour", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+            Spacer(Modifier.width(10.dp))
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Filters.OPTIONS.forEach { (key, label) ->
+                    val on = filter == key
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
+                            .clickable { onFilter(key) }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Filter sirf chuni hui clip par lagta hai - preview me turant dikhta hai",
+            style = MaterialTheme.typography.labelSmall,
+            color = ZamaColors.PanelMuted
+        )
+    }
+}
+
+@Composable
+private fun AudioPanel(
+    volume: Float,
+    onVolume: (Float) -> Unit,
+    onChangeTrack: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Music", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+        Spacer(Modifier.width(10.dp))
+        Slider(
+            value = volume,
+            onValueChange = { v -> onVolume((v * 20f).toInt() / 20f) },
+            valueRange = 0f..1f,
+            modifier = Modifier.weight(1f)
+        )
+        Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(ZamaColors.PanelAlt)
+                .clickable { onChangeTrack() }
+                .padding(horizontal = 9.dp, vertical = 5.dp)
+        ) {
+            Text("Change", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
+        }
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(ZamaColors.PanelAlt)
+                .clickable { onRemove() }
+                .padding(horizontal = 9.dp, vertical = 5.dp)
+        ) {
+            Text("Remove", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
         }
     }
 }

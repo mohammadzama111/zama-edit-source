@@ -61,10 +61,10 @@ fun HomeScreen(
     beginner: Boolean,
     onToggleMode: () -> Unit,
     onNewProject: () -> Unit,
-    onOpenProject: () -> Unit,
+    onOpenProject: (String) -> Unit,
     onSettings: () -> Unit,
     onFeature: (String) -> Unit = {},
-    recentProjects: List<String> = emptyList()
+    recentProjects: List<com.zama.edit.model.Project> = emptyList()
 ) {
     Column(modifier = Modifier.fillMaxSize().background(ZamaColors.Bg).padding(bottom = navBarHeight())) {
         Box(modifier = Modifier.fillMaxWidth().height(34.dp).background(if (ZamaColors.dark) ZamaColors.Bg else Color.Black))
@@ -102,15 +102,9 @@ fun HomeScreen(
             Spacer(Modifier.height(18.dp))
             PrimaryButton("New project", Icons.Rounded.Add) { onNewProject() }
             Spacer(Modifier.height(10.dp))
-            SecondaryButton("Open project", Icons.Rounded.VideoLibrary) { onOpenProject() }
+            SecondaryButton("Open project", Icons.Rounded.VideoLibrary) { recentProjects.firstOrNull()?.let { onOpenProject(it.id) } }
 
-            Spacer(Modifier.height(26.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Tools header hidden while no tools exist (nothing dead on screen)
-                Spacer(Modifier.weight(1f))
-                Text("" + tools.size, style = MaterialTheme.typography.labelMedium, color = ZamaColors.Faint)
-            }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(22.dp))
             // Advanced tool cards are hidden until those tools exist (nothing dead on screen).
 
             Spacer(Modifier.height(10.dp))
@@ -119,8 +113,8 @@ fun HomeScreen(
             if (recentProjects.isEmpty()) {
                 EmptyProjects()
             } else {
-                recentProjects.forEach { name ->
-                    ZamaCard(modifier = Modifier.padding(bottom = 10.dp)) {
+                recentProjects.forEach { p ->
+                    ZamaCard(modifier = Modifier.padding(bottom = 10.dp).clickable { onOpenProject(p.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
@@ -130,7 +124,7 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(name, style = MaterialTheme.typography.titleMedium, color = ZamaColors.Ink)
+                                Text(p.name, style = MaterialTheme.typography.titleMedium, color = ZamaColors.Ink)
                                 Text("Draft", style = MaterialTheme.typography.labelMedium, color = ZamaColors.Muted)
                             }
                             Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = ZamaColors.Faint)

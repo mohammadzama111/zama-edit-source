@@ -1,0 +1,57 @@
+package com.zama.edit
+
+import com.zama.edit.model.Project
+import com.zama.edit.ui.pickProject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Permanent guards for bugs that shipped once already. These run on the JVM, no phone needed.
+ */
+class GuardsTest {
+
+    private fun projectRoot(): File {
+        var dir = File(".").absoluteFile
+        while (dir.parentFile != null) {
+            if (File(dir, "settings.gradle.kts").exists()) return dir
+            dir = dir.parentFile
+        }
+        throw IllegalStateException("project root not found from " + File(".").absolutePath)
+    }
+
+    @Test
+    fun tappingAProjectOpensThatExactProject() {
+        val first = Project(name = "First")
+        val second = Project(name = "Second")
+        val all = listOf(first, second)
+        assertEquals(second.id, pickProject(all, second.id)?.id)
+        assertEquals(first.id, pickProject(all, first.id)?.id)
+        assertNull(pickProject(all, "no-such-project"))
+    }
+
+    @Test
+    fun buildConfigVersionMatchesGradleFile() {
+        val gradle = File(projectRoot(), "app/build.gradle.kts").readText()
+        val code = Regex("versionCode\\s*=\\s*(\\d+)").find(gradle)?.groupValues?.get(1)?.toInt()
+        val name = Regex("versionName\\s*=\\s*\"([^\"]+)\"").find(gradle)?.groupValues?.get(1)
+        assertEquals("versionCode in build.gradle.kts vs BuildConfig", code, BuildConfig.VERSION_CODE)
+        assertTrue(
+            "versionName $name vs BuildConfig " + BuildConfig.VERSION_NAME,
+            BuildConfig.VERSION_NAME.startsWith(name!!)
+        )
+    }
+
+    @Test
+    fun noDeadVoiceEnhanceSwitchLeft() {
+        val src = File(projectRoot(), "app/src/main/java")
+        val hits = src.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .filter { it.readText().contains("voiceEnhance") }
+            .map { it.name }
+            .toList()
+        assertTrue("voiceEnhance still present in: $hits", hits.isEmpty())
+    }
+}

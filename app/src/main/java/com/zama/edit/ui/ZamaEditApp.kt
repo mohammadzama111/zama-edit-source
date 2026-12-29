@@ -20,6 +20,10 @@ import com.zama.edit.ui.theme.ZamaColors
 
 private enum class Screen { Home, Settings, Editor }
 
+/** Which project a tap should open. Kept out of the composable so it can be unit tested. */
+internal fun pickProject(projects: List<Project>, id: String): Project? =
+    projects.firstOrNull { it.id == id }
+
 @Composable
 fun ZamaEditApp() {
     val context = LocalContext.current
@@ -29,7 +33,6 @@ fun ZamaEditApp() {
     ZamaColors.dark = darkMode
     var beginner by rememberSaveable { mutableStateOf(true) }
     var autosave by rememberSaveable { mutableStateOf(true) }
-    var voiceEnhance by rememberSaveable { mutableStateOf(true) }
     var exportHeight by rememberSaveable { mutableStateOf(prefs.getInt("exportHeight", 1080)) }
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var project by remember { mutableStateOf<Project?>(null) }
@@ -50,28 +53,26 @@ fun ZamaEditApp() {
                 beginner = beginner,
                 onToggleMode = { beginner = !beginner },
                 onNewProject = {
-                    val p = Project(name = "Project ${projects.size + 1}", voiceEnhance = voiceEnhance)
+                    val p = Project(name = "Project ${projects.size + 1}")
                     project = p
                     store.save(p)
                     projects = store.list()
                     screen = Screen.Editor
                 },
-                onOpenProject = {
-                    projects.firstOrNull()?.let {
+                onOpenProject = { id: String ->
+                    pickProject(projects, id)?.let {
                         project = it
                         screen = Screen.Editor
                     }
                 },
                 onSettings = { screen = Screen.Settings },
-                recentProjects = projects.map { it.name }
+                recentProjects = projects
             )
             Screen.Settings -> SettingsScreen(
                 beginner = beginner,
                 onToggleMode = { beginner = !beginner },
                 autosave = autosave,
                 onToggleAutosave = { autosave = !autosave },
-                voiceEnhance = voiceEnhance,
-                onToggleVoiceEnhance = { voiceEnhance = !voiceEnhance },
                 exportHeight = exportHeight,
                 onToggleExportHeight = {
                     exportHeight = if (exportHeight >= 1080) 720 else 1080

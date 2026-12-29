@@ -7,7 +7,7 @@ import java.util.UUID
 fun Project.toJson(): String {
     val o = JSONObject()
     o.put("id", id); o.put("name", name); o.put("ratio", ratio)
-    o.put("voiceEnhance", voiceEnhance)
+    o.put("transition", transition); o.put("transitionMs", transitionMs)
     o.put("createdAt", createdAt); o.put("modifiedAt", modifiedAt)
     val c = JSONArray()
     clips.forEach { clip ->
@@ -15,6 +15,7 @@ fun Project.toJson(): String {
             put("id", clip.id); put("uri", clip.uri); put("sourceDurationMs", clip.sourceDurationMs)
             put("startMs", clip.startMs); put("endMs", clip.endMs)
             put("speed", clip.speed.toDouble()); put("volume", clip.volume.toDouble())
+            put("filter", clip.filter)
         })
     }
     o.put("clips", c)
@@ -26,8 +27,6 @@ fun Project.toJson(): String {
             put("sizeSp", layer.sizeSp.toDouble()); put("colorArgb", layer.colorArgb); put("shadow", layer.shadow)
             put("font", layer.font)
             put("rotation", layer.rotation.toDouble())
-            put("animation", layer.animation)
-            put("exitAnimation", layer.exitAnimation)
             put("animation", layer.animation)
             put("exitAnimation", layer.exitAnimation)
         })
@@ -55,7 +54,8 @@ fun projectFromJson(s: String): Project {
                     startMs = c.optLong("startMs", 0L),
                     endMs = c.optLong("endMs", c.optLong("sourceDurationMs", 0L)),
                     speed = c.optDouble("speed", 1.0).toFloat(),
-                    volume = c.optDouble("volume", 1.0).toFloat()
+                    volume = c.optDouble("volume", 1.0).toFloat(),
+                    filter = c.optString("filter", "none")
                 )
             )
         }
@@ -78,7 +78,6 @@ fun projectFromJson(s: String): Project {
                     font = t.optString("font", "sans-serif"),
                     rotation = t.optDouble("rotation", 0.0).toFloat(),
                     animation = t.optString("animation", "none"),
-                    exitAnimation = t.optString("exitAnimation", "none"),
                     exitAnimation = t.optString("exitAnimation", "none")
                 )
             )
@@ -96,8 +95,9 @@ fun projectFromJson(s: String): Project {
         id = o.optString("id", UUID.randomUUID().toString()),
         name = o.optString("name", "Untitled"),
         ratio = o.optString("ratio", "9:16"),
+        transition = o.optString("transition", Transitions.NONE),
+        transitionMs = o.optLong("transitionMs", 500L),
         clips = clips, texts = texts, audio = audio,
-        voiceEnhance = o.optBoolean("voiceEnhance", true),
         createdAt = o.optLong("createdAt", System.currentTimeMillis()),
         modifiedAt = o.optLong("modifiedAt", System.currentTimeMillis())
     )

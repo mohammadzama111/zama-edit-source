@@ -34,8 +34,6 @@ fun SettingsScreen(
     onToggleMode: () -> Unit,
     autosave: Boolean,
     onToggleAutosave: () -> Unit,
-    voiceEnhance: Boolean,
-    onToggleVoiceEnhance: () -> Unit,
     darkMode: Boolean = false,
     onToggleDark: () -> Unit = {},
     onBack: () -> Unit,
@@ -79,7 +77,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(12.dp))
             Section("About") {
-                SettingRow("Version", "Zama Edit 0.2.3", trailing = { ValueChip("Free") })
+                SettingRow("Version", "Zama Edit " + com.zama.edit.BuildConfig.VERSION_NAME, trailing = { ValueChip("Free") })
                 Line()
                 Row(modifier = Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PromiseChip("No ads")

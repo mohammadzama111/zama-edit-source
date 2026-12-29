@@ -11,7 +11,8 @@ data class Clip(
     val startMs: Long = 0L,
     val endMs: Long = sourceDurationMs,
     val speed: Float = 1f,
-    val volume: Float = 1f
+    val volume: Float = 1f,
+    val filter: String = "none"
 ) {
     val durationMs: Long get() = ((endMs - startMs) / speed).toLong().coerceAtLeast(1L)
 }
@@ -29,7 +30,6 @@ data class TextLayer(
     val font: String = "sans-serif",
     val rotation: Float = 0f,
     val animation: String = "none",
-    val exitAnimation: String = "none",
     val exitAnimation: String = "none"
 )
 
@@ -44,10 +44,11 @@ data class Project(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Untitled",
     val ratio: String = "9:16",
+    val transition: String = Transitions.NONE,
+    val transitionMs: Long = 500L,
     val clips: List<Clip> = emptyList(),
     val texts: List<TextLayer> = emptyList(),
     val audio: AudioTrack? = null,
-    val voiceEnhance: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val modifiedAt: Long = System.currentTimeMillis()
 ) {

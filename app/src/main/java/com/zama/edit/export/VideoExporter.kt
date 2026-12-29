@@ -23,6 +23,7 @@ import androidx.media3.transformer.Transformer
 import com.zama.edit.model.Clip
 import com.zama.edit.model.Project
 import com.zama.edit.model.TextLayer
+import com.zama.edit.model.Transitions
 import java.io.File
 
 /**
@@ -76,7 +77,8 @@ class VideoExporter(private val context: Context) {
                 }
                 val srcStart = clip.startMs + (a * clip.speed).toLong()
                 val srcEnd = clip.startMs + (b * clip.speed).toLong()
-                videoItems.add(buildItem(clip, srcStart, srcEnd, active, heightPx, frameWidth, absStart))
+                val transitionArgb = if (Transitions.isNone(project)) null else Transitions.colorArgb(project)
+                videoItems.add(buildItem(clip, srcStart, srcEnd, active, heightPx, frameWidth, absStart, transitionArgb) { t -> Transitions.alphaAt(project, t) })
             }
             cursor += clipDur
         }
@@ -128,7 +130,9 @@ class VideoExporter(private val context: Context) {
         activeTexts: List<TextLayer>,
         heightPx: Int,
         widthPx: Int,
-        segmentStartMs: Long
+        segmentStartMs: Long,
+        transitionArgb: Int? = null,
+        transitionAlphaAt: (Long) -> Float = { 0f }
     ): EditedMediaItem {
         val mediaItem = MediaItem.Builder()
             .setUri(clip.uri)
@@ -140,6 +144,7 @@ class VideoExporter(private val context: Context) {
             )
             .build()
         val videoEffects = mutableListOf<Effect>(Presentation.createForHeight(heightPx))
+        videoEffects.addAll(Filters.effects(clip.filter))
         val audioProcessors = mutableListOf<AudioProcessor>()
         if (clip.volume != 1f) audioProcessors.add(volumeProcessor(clip.volume))
         if (clip.speed != 1f) {
@@ -149,6 +154,9 @@ class VideoExporter(private val context: Context) {
         }
         if (activeTexts.isNotEmpty()) {
             videoEffects.add(TextBurner.effect(activeTexts, widthPx, heightPx, segmentStartMs))
+        }
+        if (transitionArgb != null) {
+            videoEffects.add(TransitionBurner.effect(transitionArgb, widthPx, heightPx, segmentStartMs, transitionAlphaAt))
         }
         return EditedMediaItem.Builder(mediaItem)
             .setEffects(Effects(audioProcessors, videoEffects))
