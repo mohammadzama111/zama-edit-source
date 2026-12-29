@@ -20,6 +20,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.zama.edit.data.UpdateChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +86,8 @@ fun SettingsScreen(
             }
 
             Spacer(Modifier.height(12.dp))
+            UpdateSection()
+            Spacer(Modifier.height(12.dp))
             Section("About") {
                 SettingRow("Version", "Zama Edit " + com.zama.edit.BuildConfig.VERSION_NAME, trailing = { ValueChip("Free") })
                 Line()
@@ -93,6 +105,60 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(30.dp))
         }
+    }
+}
+
+@Composable
+private fun UpdateSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf<UpdateChecker.Result?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val current = com.zama.edit.BuildConfig.VERSION_CODE
+    Section("Update") {
+        SettingRow(
+            title = "Naya version",
+            subtitle = when (val s = state) {
+                null -> "Aapke paas " + com.zama.edit.BuildConfig.VERSION_NAME + " hai"
+                is UpdateChecker.Result.UpToDate -> "Aap latest par ho"
+                is UpdateChecker.Result.Available -> "Naya version " + s.info.versionName + " - " + s.info.notes
+                is UpdateChecker.Result.Failed -> "Check nahi ho paya: " + s.message
+            },
+            trailing = {
+                val available = state as? UpdateChecker.Result.Available
+                Box(
+                    modifier = Modifier.clickable(enabled = !busy) {
+                        if (available == null) {
+                            busy = true
+                            scope.launch {
+                                val r = withContext(Dispatchers.IO) { UpdateChecker.check(current) }
+                                state = r
+                                busy = false
+                            }
+                        } else {
+                            busy = true
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val apk = UpdateChecker.download(context, available.info)
+                                        UpdateChecker.install(context, apk)
+                                    }.isSuccess
+                                }
+                                if (!ok) state = UpdateChecker.Result.Failed("download fail")
+                                busy = false
+                            }
+                        }
+                    }
+                ) {
+                    ValueChip(if (busy) "..." else if (available != null) "Install" else "Check")
+                }
+            }
+        )
+        Text(
+            "Sirf tab check hota hai jab aap Check dabao - background me kuch nahi chalta.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = ZamaColors.Muted
+        )
     }
 }
 

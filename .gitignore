@@ -9,6 +9,8 @@ secrets.env
 build/
 .gradle/
 *.apk
+# the published update APK is the one exception: it must be downloadable
+!apk/*.apk
 *.aab
 *.iml
 .idea/
