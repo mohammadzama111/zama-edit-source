@@ -214,6 +214,20 @@ fun EditorLayout(
     var draftExit by remember { mutableStateOf(startLayer?.exitAnimation ?: "none") }
     var selectedTextId by remember { mutableStateOf<String?>(initialTextId) }
     var editingTextId by remember { mutableStateOf<String?>(initialTextId) }
+
+    // one place that fills the text draft from a layer, so a new draft field cannot be forgotten
+    fun loadDraft(layer: com.zama.edit.model.TextLayer) {
+        editingTextId = layer.id
+        draftText = layer.text
+        draftColor = layer.colorArgb
+        draftSize = layer.sizeSp
+        draftFont = layer.font
+        draftX = layer.x
+        draftY = layer.y
+        draftRotation = layer.rotation
+        draftAnimation = layer.animation
+        draftExit = layer.exitAnimation
+    }
     var previewTimeMs by remember { mutableStateOf(0L) }
     var showSpeedPanel by remember { mutableStateOf(false) }
     var showTransitionPanel by remember { mutableStateOf(false) }
@@ -408,14 +422,7 @@ Spacer(Modifier.width(8.dp))
                                     editingTextId = id
                                     val layer = project.texts.firstOrNull { it.id == id }
                                     if (layer != null) {
-                                        draftText = layer.text
-                                        draftColor = layer.colorArgb
-                                        draftSize = layer.sizeSp
-                                        draftFont = layer.font
-                                        draftX = layer.x
-                                        draftY = layer.y
-                                        draftRotation = layer.rotation
-                                draftAnimation = layer.animation
+                                        loadDraft(layer)
                                         showTextPanel = true
                                         showSpeedPanel = false
                                     }
@@ -495,16 +502,7 @@ Spacer(Modifier.width(8.dp))
                             selectedTextId = id
                             val layer = project.texts.firstOrNull { it.id == id }
                             if (layer != null) {
-                                editingTextId = layer.id
-                                draftText = layer.text
-                                draftColor = layer.colorArgb
-                                draftSize = layer.sizeSp
-                                draftFont = layer.font
-                                draftX = layer.x
-                                draftY = layer.y
-                                draftRotation = layer.rotation
-                                draftAnimation = layer.animation
-                                draftExit = layer.exitAnimation
+                                loadDraft(layer)
                                 showTextPanel = true
                                 showSpeedPanel = false
                             }
@@ -562,15 +560,7 @@ Spacer(Modifier.width(8.dp))
                         } else {
                             val layer = project.texts.firstOrNull { it.id == selectedTextId }
                             if (layer != null) {
-                                editingTextId = layer.id
-                                draftText = layer.text
-                                draftColor = layer.colorArgb
-                                draftSize = layer.sizeSp
-                                draftFont = layer.font
-                                draftX = layer.x
-                                draftY = layer.y
-                                draftAnimation = layer.animation
-                                draftExit = layer.exitAnimation
+                                loadDraft(layer)
                             } else {
                                 editingTextId = null
                                 draftText = ""
@@ -701,38 +691,30 @@ Spacer(Modifier.width(8.dp))
                         onApply = {
                             if (draftText.isNotBlank()) {
                                 val editing = project.texts.firstOrNull { it.id == editingTextId }
-                                if (editing != null) {
-                                    val updated = editing.copy(
-                                        text = draftText,
-                                        colorArgb = draftColor,
-                                        sizeSp = draftSize,
-                                        font = draftFont,
-                                        x = draftX,
-                                        y = draftY,
-                                        rotation = draftRotation,
-                                        animation = draftAnimation,
-                                        exitAnimation = draftExit
-                                    )
-                                    onChange(project.copy(texts = project.texts.map { if (it.id == updated.id) updated else it }))
-                                } else {
-                                    val start = projectStartOf(project, selected)
-                                    val clipDur = selected?.durationMs ?: 3000L
-                                    val layer = TextLayer(
-                                        text = draftText,
-                                        startMs = start,
-                                        endMs = start + clipDur.coerceAtMost(3000L),
-                                        colorArgb = draftColor,
-                                        sizeSp = draftSize,
-                                        font = draftFont,
-                                        x = draftX,
-                                        y = draftY,
-                                        rotation = draftRotation,
-                                        animation = draftAnimation,
-                                        exitAnimation = draftExit
-                                    )
-                                    onChange(project.copy(texts = project.texts + layer))
-                                    selectedTextId = layer.id
-                                }
+                                val start = projectStartOf(project, selected)
+                                val clipDur = selected?.durationMs ?: 3000L
+                                val base = editing ?: TextLayer(
+                                    startMs = start,
+                                    endMs = start + clipDur.coerceAtMost(3000L)
+                                )
+                                // one field list for both cases: editing and adding cannot drift apart
+                                val updated = base.copy(
+                                    text = draftText,
+                                    colorArgb = draftColor,
+                                    sizeSp = draftSize,
+                                    font = draftFont,
+                                    x = draftX,
+                                    y = draftY,
+                                    rotation = draftRotation,
+                                    animation = draftAnimation,
+                                    exitAnimation = draftExit
+                                )
+                                val texts = if (editing != null)
+                                    project.texts.map { if (it.id == updated.id) updated else it }
+                                else
+                                    project.texts + updated
+                                onChange(project.copy(texts = texts))
+                                if (editing == null) selectedTextId = updated.id
                             }
                         },
                         onDelete = {
@@ -1441,19 +1423,8 @@ private fun TransitionPanel(
                 Transitions.WHITE to "Fade white"
             ).forEach { (key, label) ->
                 val on = transition == key
-                Box(
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
-                        .clickable { onTransition(key) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
-                    )
+                Box(modifier = Modifier.padding(end = 6.dp)) {
+                    ChoiceChip(label = label, selected = on, onClick = { onTransition(key) })
                 }
             }
         }
@@ -1464,18 +1435,11 @@ private fun TransitionPanel(
                 Spacer(Modifier.width(10.dp))
                 listOf(300L, 500L, 1000L).forEach { value ->
                     val on = durationMs == value
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
-                            .clickable { onDuration(value) }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            String.format(java.util.Locale.US, "%.1fs", value / 1000f),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
+                    Box(modifier = Modifier.padding(end = 6.dp)) {
+                        ChoiceChip(
+                            label = String.format(java.util.Locale.US, "%.1fs", value / 1000f),
+                            selected = on,
+                            onClick = { onDuration(value) }
                         )
                     }
                 }
@@ -1498,19 +1462,7 @@ private fun FilterPanel(filter: String, onFilter: (String) -> Unit) {
             ) {
                 Filters.OPTIONS.forEach { (key, label) ->
                     val on = filter == key
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (on) ZamaColors.Accent else ZamaColors.PanelAlt)
-                            .clickable { onFilter(key) }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (on) ZamaColors.AccentInk else ZamaColors.PanelMuted
-                        )
-                    }
+                    ChoiceChip(label = label, selected = on, onClick = { onFilter(key) })
                 }
             }
         }
@@ -1560,5 +1512,23 @@ private fun AudioPanel(
         ) {
             Text("Remove", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
         }
+    }
+}
+
+/** One chip style for every panel, so filter/transition/text options cannot drift apart. */
+@Composable
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) ZamaColors.Accent else ZamaColors.PanelAlt)
+            .clickable { onClick() }
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) ZamaColors.AccentInk else ZamaColors.PanelMuted
+        )
     }
 }

@@ -54,4 +54,21 @@ class GuardsTest {
             .toList()
         assertTrue("voiceEnhance still present in: $hits", hits.isEmpty())
     }
+
+    @Test
+    fun noFunctionCallsItselfAsItsWholeBody() {
+        // catches the "compiles fine, recurses forever" mistake: a local function whose only
+        // statement is a call to itself (this shipped once during a refactor)
+        val src = File(projectRoot(), "app/src/main/java")
+        val pattern = Regex("""fun\s+(\w+)\s*\([^)]*\)\s*\{\s*\n\s*(\w+)\s*\([^)]*\)\s*\n\s*\}""")
+        val bad = src.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .flatMap { f ->
+                pattern.findAll(f.readText())
+                    .filter { it.groupValues[1] == it.groupValues[2] }
+                    .map { f.name + ": " + it.groupValues[1] }
+            }
+            .toList()
+        assertTrue("self-recursive function bodies: $bad", bad.isEmpty())
+    }
 }
