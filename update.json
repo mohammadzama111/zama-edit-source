@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "0.3.2-full",
-  "apkUrl": "https://raw.githubusercontent.com/mohammadzama111/zama-edit-source/main/apk/zama-edit-0.3.2-vc20-full.apk",
-  "notes": "Voice clean (rumble filter + noise gate + leveler), in-app updater, transitions, filters, music volume, text exit animation"
+  "versionCode": 21,
+  "versionName": "0.3.3-full",
+  "apkUrl": "https://raw.githubusercontent.com/mohammadzama111/zama-edit-source/main/apk/zama-edit-0.3.3-vc21-full.apk",
+  "notes": "Voice clean: normalize (speech level original ke barabar, boost cap 2.5x). In-app updater, transitions, filters, music volume, text exit animation"
 }
