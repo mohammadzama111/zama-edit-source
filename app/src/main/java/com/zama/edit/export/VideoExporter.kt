@@ -146,6 +146,7 @@ class VideoExporter(private val context: Context) {
         val videoEffects = mutableListOf<Effect>(Presentation.createForHeight(heightPx))
         videoEffects.addAll(Filters.effects(clip.filter))
         val audioProcessors = mutableListOf<AudioProcessor>()
+        if (clip.voiceClean) audioProcessors.add(VoiceCleanProcessor())
         if (clip.volume != 1f) audioProcessors.add(volumeProcessor(clip.volume))
         if (clip.speed != 1f) {
             val speed = Effects.createExperimentalSpeedChangingEffect(constantSpeed(clip.speed))

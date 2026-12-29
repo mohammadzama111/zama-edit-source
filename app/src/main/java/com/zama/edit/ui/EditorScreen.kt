@@ -649,6 +649,11 @@ Spacer(Modifier.width(8.dp))
                         onVolume = { value ->
                             val clip = selected ?: return@SpeedPanel
                             onChange(project.copy(clips = project.clips.map { if (it.id == clip.id) it.copy(volume = value) else it }))
+                        },
+                        voiceClean = selected?.voiceClean ?: false,
+                        onVoiceClean = { on ->
+                            val clip = selected ?: return@SpeedPanel
+                            onChange(project.copy(clips = project.clips.map { if (it.id == clip.id) it.copy(voiceClean = on) else it }))
                         }
                     )
                 }
@@ -1361,7 +1366,14 @@ private fun TrimRow(clip: com.zama.edit.model.Clip?, onTrim: (Long, Long) -> Uni
 }
 
 @Composable
-private fun SpeedPanel(speed: Float, onSpeed: (Float) -> Unit, volume: Float = 1f, onVolume: (Float) -> Unit = {}) {
+private fun SpeedPanel(
+    speed: Float,
+    onSpeed: (Float) -> Unit,
+    volume: Float = 1f,
+    onVolume: (Float) -> Unit = {},
+    voiceClean: Boolean = false,
+    onVoiceClean: (Boolean) -> Unit = {}
+) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Speed", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
@@ -1402,6 +1414,19 @@ private fun SpeedPanel(speed: Float, onSpeed: (Float) -> Unit, volume: Float = 1
                 modifier = Modifier.weight(1f)
             )
             Text("${(volume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelText)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Voice clean", style = MaterialTheme.typography.labelSmall, color = ZamaColors.PanelMuted)
+            Spacer(Modifier.width(10.dp))
+            ChoiceChip(label = "Off", selected = !voiceClean, onClick = { onVoiceClean(false) })
+            Spacer(Modifier.width(6.dp))
+            ChoiceChip(label = "On", selected = voiceClean, onClick = { onVoiceClean(true) })
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Rumble hatata hai, beech ke hiss dabata hai",
+                style = MaterialTheme.typography.labelSmall,
+                color = ZamaColors.PanelMuted
+            )
         }
     }
 }

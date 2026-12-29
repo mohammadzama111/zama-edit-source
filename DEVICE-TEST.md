@@ -8,6 +8,8 @@ Ye 7 cheezein apne phone par karo aur batao kaunsi chali, kaunsi nahi.
 4. **Toolbar scroll.** Toolbar me daayein taraf **halka fade** dikhega - us taraf ungli se scroll karo. Saare 8 tool (Import, Split, Speed, Text, Music, Filter, Transition, Delete) milne chahiye. Koi tool chhoot raha ho to batao.
 5. **Music.** Gaana lagao, **volume slider** ghumao, export karo - gaana sunai de aur clip ki awaaz bhi rahe. **Change** aur **Remove** bhi chalao.
 6. **Text.** Text likho, drag/pinch/ghuma kar jagah set karo, **Exit** me Fade ya Slide chuno, aur export me dekho ki text aakhir me fade/slide hota hai.
-7. **Poora timeline + crash.** Play dabao - clip 1 khatam hone par clip 2 khud chalna chahiye (rukna nahi). 720p par export karo. Export ke baad app band na ho, file Gallery > Movies > Zama Edit me ho.
+7. **Voice clean.** Ek clip lo jisme background me hiss/awaaz ho. Speed panel me **Voice clean > On** karo, export karo. Beech ke gap me hiss kam honi chahiye, aapki awaaz saaf sunai deni chahiye. Pehle/baad dono sun kar batao.
+8. **Update check.** Settings > Update > **Check** dabao. "Aap latest par ho" aana chahiye (jab tak naya version publish na ho). Ye internet use karta hai - bas isi waqt.
+9. **Poora timeline + crash.** Play dabao - clip 1 khatam hone par clip 2 khud chalna chahiye (rukna nahi). 720p par export karo. Export ke baad app band na ho, file Gallery > Movies > Zama Edit me ho.
 
 Jo atke ya crash kare - us step ka number likh kar bhejo.

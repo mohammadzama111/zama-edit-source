@@ -7,7 +7,7 @@ armeabi-v7a.
 | | |
 |---|---|
 | Package | `com.zama.edit` (full flavor) · `com.zama.edit.lite` (lite flavor) |
-| Current version in this tree | `versionCode 17`, `versionName 0.2.9` |
+| Current version in this tree | `versionCode 20`, `versionName 0.3.2` |
 | minSdk / targetSdk / compileSdk | 24 / 35 / 35 |
 | ABIs | `armeabi-v7a`, `arm64-v8a` |
 | Language / UI | Kotlin 2.0.21, Jetpack Compose, Media3 (ExoPlayer) + MediaCodec export |
@@ -131,7 +131,13 @@ Every item below is wired to real code and has no placeholder controls:
 * Timeline: scroll, pinch zoom, playhead, undo/redo, autosave to JSON in app storage.
 * Export: Media3 Transformer (H.264 + AAC), text and transitions burned in, saved to
   `Movies/Zama Edit` in the gallery, with a share sheet. 720p or 1080p from Settings.
-* Settings: dark mode, beginner/advanced mode, autosave, export quality.
+* Settings: dark mode, beginner/advanced mode, autosave, export quality, and **Update** - the in-app
+  patch updater. It reads `update.json` from this repo, checks only when he taps it, downloads the APK
+  into the cache and hands it to Android's installer. No background network at all.
+* **Voice clean** per clip (Speed panel): two high-pass stages at 120 Hz, an adaptive noise gate that
+  learns the recording's own noise floor, and a slow leveler. Real DSP in `export/VoiceCleanCore.kt`,
+  wired into the export through `export/VoiceCleanProcessor.kt`. `VoiceCleanTest` measures it on a
+  synthetic noisy-voice signal and writes before/after WAVs for listening.
 
 Preview and export share their maths: `Transitions.alphaAt` and `Filters.effects()` feed both
 `ExoPlayer.setVideoEffects`/the preview wash and the Transformer, so a change cannot land on one

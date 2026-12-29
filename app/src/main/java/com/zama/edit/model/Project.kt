@@ -12,7 +12,8 @@ data class Clip(
     val endMs: Long = sourceDurationMs,
     val speed: Float = 1f,
     val volume: Float = 1f,
-    val filter: String = "none"
+    val filter: String = "none",
+    val voiceClean: Boolean = false
 ) {
     val durationMs: Long get() = ((endMs - startMs) / speed).toLong().coerceAtLeast(1L)
 }

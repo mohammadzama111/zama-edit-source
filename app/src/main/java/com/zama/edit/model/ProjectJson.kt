@@ -15,7 +15,7 @@ fun Project.toJson(): String {
             put("id", clip.id); put("uri", clip.uri); put("sourceDurationMs", clip.sourceDurationMs)
             put("startMs", clip.startMs); put("endMs", clip.endMs)
             put("speed", clip.speed.toDouble()); put("volume", clip.volume.toDouble())
-            put("filter", clip.filter)
+            put("filter", clip.filter); put("voiceClean", clip.voiceClean)
         })
     }
     o.put("clips", c)
@@ -55,7 +55,8 @@ fun projectFromJson(s: String): Project {
                     endMs = c.optLong("endMs", c.optLong("sourceDurationMs", 0L)),
                     speed = c.optDouble("speed", 1.0).toFloat(),
                     volume = c.optDouble("volume", 1.0).toFloat(),
-                    filter = c.optString("filter", "none")
+                    filter = c.optString("filter", "none"),
+                    voiceClean = c.optBoolean("voiceClean", false)
                 )
             )
         }
