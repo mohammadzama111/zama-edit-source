@@ -71,4 +71,18 @@ class GuardsTest {
             .toList()
         assertTrue("self-recursive function bodies: $bad", bad.isEmpty())
     }
+
+    @Test
+    fun leavingTheEditorAlwaysSaves() {
+        // Auto-save off must never lose the edit: the back path saves unconditionally.
+        val src = File(projectRoot(), "app/src/main/java/com/zama/edit/ui/ZamaEditApp.kt").readText()
+        assertTrue(
+            "editor back path must save without an autosave guard",
+            src.contains("project?.let { store.save(it) }")
+        )
+        assertTrue(
+            "autosave must not gate the save on leaving the editor",
+            !src.contains("if (autosave) store.save(it)")
+        )
+    }
 }

@@ -97,7 +97,9 @@ fun ZamaEditApp() {
                             projects = store.list()
                         },
                         onBack = {
-                            project?.let { if (autosave) store.save(it) }
+                            // Always save when leaving the editor. Auto-save off only means
+                            // "don't save on every keystroke", never "lose the edit".
+                            project?.let { store.save(it) }
                             projects = store.list()
                             screen = Screen.Home
                         }

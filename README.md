@@ -7,7 +7,7 @@ armeabi-v7a.
 | | |
 |---|---|
 | Package | `com.zama.edit` (full flavor; there is no lite flavor - see Version rules) |
-| Current version in this tree | `versionCode 21`, `versionName 0.3.3` |
+| Current version in this tree | `versionCode 22`, `versionName 0.3.4` |
 | minSdk / targetSdk / compileSdk | 24 / 35 / 35 |
 | ABIs | `armeabi-v7a`, `arm64-v8a` |
 | Language / UI | Kotlin 2.0.21, Jetpack Compose, Media3 (ExoPlayer) + MediaCodec export |

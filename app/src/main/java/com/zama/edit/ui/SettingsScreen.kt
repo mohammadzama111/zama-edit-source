@@ -64,19 +64,19 @@ fun SettingsScreen(
             Section("Mode") {
                 SettingRow(
                     title = "Beginner mode",
-                    subtitle = "Aasaan flow, tips aur ? help ke saath",
+                    subtitle = "Home screen ki bhasha aasan - editor ke tools dono mode me khule hain",
                     trailing = { ZamaSwitch(beginner, onToggleMode) }
                 )
                 Text(
-                    if (beginner) "Advanced tools chhupe hain - switch karke sab khol sakte ho."
-                    else "Saare advanced tools khule hain.",
+                    if (beginner) "Beginner mode on: home screen par aasan shabd (Pehli video banao)."
+                    else "Beginner mode off: home screen par seedhe shabd (Naya project).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = ZamaColors.Muted
                 )
             }
             Spacer(Modifier.height(12.dp))
             Section("Editing") {
-                SettingRow("Auto-save", "Har change apne aap save ho", trailing = { ZamaSwitch(autosave, onToggleAutosave) })
+                SettingRow("Auto-save", "On: har change turant save. Off: editor band karte waqt save", trailing = { ZamaSwitch(autosave, onToggleAutosave) })
                 Line()
                 SettingRow("Export quality", "Default resolution - tap to change", trailing = {
                     Box(modifier = Modifier.clickable { onToggleExportHeight() }) {
