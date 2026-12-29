@@ -6,8 +6,8 @@ armeabi-v7a.
 
 | | |
 |---|---|
-| Package | `com.zama.edit` (full flavor) · `com.zama.edit.lite` (lite flavor) |
-| Current version in this tree | `versionCode 20`, `versionName 0.3.2` |
+| Package | `com.zama.edit` (full flavor; there is no lite flavor - see Version rules) |
+| Current version in this tree | `versionCode 21`, `versionName 0.3.3` |
 | minSdk / targetSdk / compileSdk | 24 / 35 / 35 |
 | ABIs | `armeabi-v7a`, `arm64-v8a` |
 | Language / UI | Kotlin 2.0.21, Jetpack Compose, Media3 (ExoPlayer) + MediaCodec export |
@@ -43,25 +43,23 @@ export ZAMA_EDIT_KEY_PASSWORD='<same>'
 
 # full app (com.zama.edit)
 $HOME/gt/gradle-8.7/bin/gradle --no-daemon --console=plain :app:assembleFullRelease
-
-# lite app (com.zama.edit.lite)
-$HOME/gt/gradle-8.7/bin/gradle --no-daemon --console=plain :app:assembleLiteRelease
 ```
 
 Outputs:
 
 * `app/build/outputs/apk/full/release/app-full-release.apk`
-* `app/build/outputs/apk/lite/release/app-lite-release.apk`
 
-A clean release build takes roughly 6-10 minutes on one core, and R8 minification
-(`isMinifyEnabled = true`) is part of it. On a 1 CPU box a single bash call (about 100 s) is not
-enough, and killing Gradle mid-R8 restarts it from zero, so launch it in the background and poll
-the log:
+A clean release build on one core does not fit in a single bash call (about 120 s), and
+detached background builds are killed when the bash call returns, so run the same command
+twice: the first call compiles and dexes, the second finishes the APK in roughly 85 s.
 
 ```bash
-setsid nohup $HOME/gt/gradle-8.7/bin/gradle --no-daemon --console=plain \
-  :app:assembleFullRelease > /tmp/rel.log 2>&1 < /dev/null &
-tail -f /tmp/rel.log   # wait for BUILD SUCCESSFUL
+export JAVA_HOME=/workspace/tc/jdk-17.0.2 ANDROID_HOME=/workspace/tc/sdk
+for i in 1 2; do
+  timeout 112 /workspace/tc/gradle-8.7/bin/gradle --no-daemon --offline --console=plain \
+    -Dorg.gradle.jvmargs=-Xmx1024m :app:assembleFullRelease > /tmp/rel.log 2>&1
+  grep -q 'BUILD SUCCESSFUL' /tmp/rel.log && break
+done
 ```
 
 `gradle.properties` is tuned for 1 CPU / 2 GB: `-Xmx1536m`, serial GC, no parallel builds,
@@ -103,7 +101,13 @@ build of `com.zama.edit` and `com.zama.edit.lite` must use this keystore and ali
 * Bump `versionCode` for every build that leaves the box; the in-app updater compares it.
 * Never overwrite an older APK file name. Old builds stay on Hugging Face
   (`husainilibrary/zama-direct-dl-builds`, folder `zama-edit-builds/`) so the user can roll back.
-* `versionName` follows `0.2.x`; the flavor appends `-full` / `-lite`.
+* `versionName` follows `0.2.x`; the flavor appends `-full`.
+* There is no lite flavor right now. Removed 29 Dec 2026: it differed from full only by
+  package name and a hardcoded `versionCode 13` (so its updater could never offer an update),
+  with no feature, size or RAM difference. A real lite build waits for device-test data from
+  the 2-3 GB phone.
+* Release builds are unminified (`isMinifyEnabled = false`). R8 alone exceeded the build box's
+  per-call time limit; the APK goes from 2.3 MB minified to 14.4 MB, which is fine.
 
 ## What is verified, and what is not
 

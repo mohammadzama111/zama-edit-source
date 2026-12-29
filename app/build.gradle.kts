@@ -42,12 +42,9 @@ android {
             applicationId = "com.zama.edit"
             versionNameSuffix = "-full"
         }
-        create("lite") {
-            dimension = "pack"
-            applicationId = "com.zama.edit.lite"
-            versionNameSuffix = "-lite"
-            versionCode = 13
-        }
+        // No "lite" flavor: it carried no feature, size or RAM difference - only a second
+        // package name and a hardcoded versionCode that its updater could never beat. A real
+        // lite build waits for device-test data on the 2-3 GB phone.
     }
 
     buildTypes {
