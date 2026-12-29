@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "0.2.9-full",
-  "apkUrl": "",
-  "notes": "Published build. Set apkUrl when a newer APK is published."
+  "versionCode": 19,
+  "versionName": "0.3.1-full",
+  "apkUrl": "https://raw.githubusercontent.com/mohammadzama111/zama-edit-source/main/apk/zama-edit-0.3.1-vc19-full.apk",
+  "notes": "In-app update system, transitions, filters, music volume, text exit animation"
 }
