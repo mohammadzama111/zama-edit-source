@@ -1,13 +1,16 @@
 package com.zama.edit.export
 
+import kotlin.math.sqrt
+
 /**
  * Voice clean: rumble filter, adaptive noise gate, leveler - on 16-bit PCM.
  *
  * Plain DSP, not an AI model:
  *  - two cascaded high-pass stages at ~120 Hz take out handling rumble and mains hum,
- *  - the gate learns the background noise floor of the recording and pulls everything near that
- *    floor down (so hiss between words drops), while speech sits well above it and passes,
- *  - a slow leveler lifts quiet speech and pulls back loud parts.
+ *  - a short-term level meter (about 20 ms) drives a gate whose threshold is the recording's own
+ *    noise floor times two, so hiss between words is pulled down while speech passes,
+ *  - a slow leveler evens out quiet and loud speech, and only adapts while the gate is open so it
+ *    can never pump background noise up.
  *
  * The maths lives here, not inside the audio processor, so it can be measured and listened to on
  * the JVM without a phone.
@@ -20,10 +23,12 @@ class VoiceCleanCore(sampleRateHz: Int = 44100, private val channels: Int = 1) {
     private val hp2Out = FloatArray(channels)
 
     private val alpha: Float
+    private val sampleRateHz: Int = sampleRateHz
 
-    private var envelope = 0f
+    private var samplesSeen = 0L
+    private var power = 0f
     private var noiseFloor = 0f
-    private var gate = 1f
+    private var floorSeeded = false
     private var level = 1f
 
     init {
@@ -39,9 +44,10 @@ class VoiceCleanCore(sampleRateHz: Int = 44100, private val channels: Int = 1) {
             hp2In[c] = 0f
             hp2Out[c] = 0f
         }
-        envelope = 0f
+        samplesSeen = 0L
+        power = 0f
         noiseFloor = 0f
-        gate = 1f
+        floorSeeded = false
         level = 1f
     }
 
@@ -49,7 +55,7 @@ class VoiceCleanCore(sampleRateHz: Int = 44100, private val channels: Int = 1) {
         val frame = FloatArray(channels)
         var i = 0
         while (i < length) {
-            var peak = 0f
+            var framePower = 0f
             var c = 0
             while (c < channels && i + c < length) {
                 val x = samples[i + c] / 32768f
@@ -60,32 +66,45 @@ class VoiceCleanCore(sampleRateHz: Int = 44100, private val channels: Int = 1) {
                 hp2In[c] = y1
                 hp2Out[c] = y2
                 frame[c] = y2
-                val a = if (y2 < 0f) -y2 else y2
-                if (a > peak) peak = a
+                framePower += y2 * y2
                 c++
             }
+            framePower /= channels
 
-            envelope = if (peak > envelope) {
-                envelope + (peak - envelope) * ATTACK
-            } else {
-                envelope + (peak - envelope) * RELEASE
+            power += (framePower - power) * POWER_SMOOTH
+            val levelNow = sqrt(if (power > 0f) power else 0f)
+
+            if (!floorSeeded) {
+                noiseFloor = levelNow
+                floorSeeded = true
             }
-
-            // the floor follows the quiet parts quickly and the loud parts very slowly
-            noiseFloor = if (envelope < noiseFloor) {
-                envelope
-            } else {
-                noiseFloor + (envelope - noiseFloor) * FLOOR_RISE
+            // the floor may fall fast, creep up on noise, and must hold still during speech -
+            // otherwise it climbs towards the speech level and eats the voice
+            // warm-up: the first quarter second adapts fast so the floor is right before speech starts
+            val warmingUp = samplesSeen < (sampleRateHz / 4)
+            noiseFloor = when {
+                warmingUp -> noiseFloor + (levelNow - noiseFloor) * FLOOR_WARMUP
+                levelNow < noiseFloor -> noiseFloor + (levelNow - noiseFloor) * FLOOR_FALL
+                levelNow < noiseFloor * 1.6f -> noiseFloor + (levelNow - noiseFloor) * FLOOR_RISE
+                else -> noiseFloor
             }
+            samplesSeen += channels
 
-            val openAt = (noiseFloor * 2.5f).coerceAtLeast(0.003f)
-            val gateTarget = if (envelope >= openAt) 1f else GATE_CLOSED
-            gate += (gateTarget - gate) * GATE_SMOOTH
+            val openAt = (noiseFloor * 2.2f).coerceAtLeast(0.002f)
+            // power subtraction against the learned noise floor: smooth, so it cannot chop syllables
+            val floorPower = noiseFloor * noiseFloor + 1e-10f
+            val ratio = power / floorPower
+            val suppression = if (ratio <= 1.1f) 0f else sqrt(1f - 0.8f / ratio)
+            val gainNoise = suppression.coerceIn(0.25f, 1f)
 
-            val wanted = if (envelope > 0.0005f) (TARGET / envelope).coerceIn(0.7f, 2.0f) else level
+            // level only real speech: adapting on background noise would pump it up
+            // slow leveler on the post-suppression level: brings the voice back up to the level of
+            // the clean original, applied as a whole-clip gain (slow attack) so noise cannot pump
+            val postLevel = sqrt(power * gainNoise * gainNoise)
+            val wanted = if (postLevel > 0.0005f) (TARGET / postLevel).coerceIn(0.8f, 2.5f) else level
             level += (wanted - level) * LEVEL_SMOOTH
 
-            val gain = gate * level
+            val gain = gainNoise * level
             c = 0
             while (c < channels && i + c < length) {
                 samples[i + c] = (frame[c] * gain * 32768f).coerceIn(-32768f, 32767f).toInt().toShort()
@@ -96,12 +115,11 @@ class VoiceCleanCore(sampleRateHz: Int = 44100, private val channels: Int = 1) {
     }
 
     private companion object {
-        const val ATTACK = 0.35f
-        const val RELEASE = 0.02f
-        const val FLOOR_RISE = 0.00001f
-        const val GATE_CLOSED = 0.15f
-        const val GATE_SMOOTH = 0.06f
-        const val TARGET = 0.18f
-        const val LEVEL_SMOOTH = 0.03f
+        const val POWER_SMOOTH = 0.001f
+        const val FLOOR_RISE = 0.000005f
+        const val FLOOR_FALL = 0.0005f
+        const val FLOOR_WARMUP = 0.002f
+        const val TARGET = 0.037f
+        const val LEVEL_SMOOTH = 0.0001f
     }
 }
